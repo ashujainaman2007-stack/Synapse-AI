@@ -1,0 +1,30 @@
+{
+  "name": "synapse_6-main",
+  "version": "1.0.0",
+  "description": "��#\u0000 \u0000S\u0000y\u0000n\u0000a\u0000p\u0000s\u0000e\u0000-\u0000A\u0000I\u0000\r\u0000 \u0000",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ashujainaman2007-stack/Synapse-AI.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/ashujainaman2007-stack/Synapse-AI/issues"
+  },
+  "homepage": "https://github.com/ashujainaman2007-stack/Synapse-AI#readme",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
