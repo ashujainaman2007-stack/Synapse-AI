@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>City 311 Service Review</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="board.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#dashboard" data-view-link="dashboard" aria-label="City 311 Service Review home">
+      <span class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 31h28"/>
+          <path d="M7 31V17h6v14"/>
+          <path d="M13 31V9l4-3 4 3v22"/>
+          <path d="M17 6V3"/>
+          <path d="M21 31V14h7v17"/>
+          <path d="M9.5 21h1M9.5 24.5h1M15.5 13h3M15.5 17h3M15.5 21h3M15.5 25h3M24 18h1.5M24 22h1.5M24 26h1.5"/>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <strong>City 311</strong>
+        <small>Service Review</small>
+      </span>
+    </a>
+
+    <nav class="primary-nav" aria-label="Main navigation">
+      <button type="button" data-view="dashboard" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5 12 3l9 7.5"/>
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>
+        </svg>
+        <span>Dashboard</span>
+      </button>
+      <button type="button" data-view="review">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/>
+          <path d="m3 12 9 4.5 9-4.5"/>
+          <path d="m3 16.5 9 4.5 9-4.5"/>
+        </svg>
+        <span>Review Queue</span>
+      </button>
+      <button type="button" data-view="log">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 6h11M9 12h11M9 18h11"/>
+          <circle cx="4.5" cy="6" r="1" fill="currentColor" stroke="none"/>
+          <circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none"/>
+          <circle cx="4.5" cy="18" r="1" fill="currentColor" stroke="none"/>
+        </svg>
+        <span>Request Log</span>
+      </button>
+      <button type="button" data-view="analytics">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 20h16"/>
+          <rect x="6" y="12" width="3" height="5" rx="0.8"/>
+          <rect x="11" y="7" width="3" height="10" rx="0.8"/>
+          <rect x="16" y="10" width="3" height="7" rx="0.8"/>
+        </svg>
+        <span>Analytics</span>
+      </button>
+      <button type="button" data-view="upload">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 16V4m0 0-4 4m4-4 4 4"/>
+          <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+        </svg>
+        <span>Data Upload</span>
+      </button>
+    </nav>
+
+    <section class="sidebar-note" aria-label="About the data">
+      <div class="sidebar-note-head">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 16v-4M12 8h.01"/>
+        </svg>
+        <h2>About the Data</h2>
+      </div>
+      <p id="sidebar-disclaimer">Limited sample (8,000 records) from 4 selected dates. Not representative of total city activity.</p>
+    </section>
+  </aside>
+
+  <div class="app-shell">
+    <main class="content">
+      <header class="page-header">
+        <div class="page-header-text">
+          <h1 id="page-title">Dashboard</h1>
+          <p id="page-description">Overview of service requests, resolution status, and key trends.</p>
+        </div>
+        <div class="page-header-actions" id="header-actions">
+          <button type="button" class="dataset-pill" id="dataset-pill" title="View active dataset details and data quality notes">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="17" rx="2"/>
+              <path d="M16 2v4M8 2v4M3 10h18"/>
+            </svg>
+            <span id="dataset-label">Loading dataset…</span>
+          </button>
+
+          <button type="button" class="navy-button upload-shortcut" data-go-upload>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 16V4m0 0-4 4m4-4 4 4"/>
+              <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+            </svg>
+            <span>Upload CSV</span>
+          </button>
+
+          <div class="header-menu-wrap">
+            <button type="button" class="icon-button" id="alerts-button" aria-label="Data quality notes" aria-expanded="false" title="Data quality and scope notes">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+              <span class="alert-dot" id="alert-dot" hidden></span>
+            </button>
+            <div class="header-popover" id="alerts-popover" hidden>
+              <div class="popover-title">Dataset &amp; Quality Notes</div>
+              <p id="status" role="status" class="popover-status">Loading the request sample…</p>
+              <p class="popover-meta" id="source-name">NYC Open Data · August request sample</p>
+            </div>
+          </div>
+
+          <details class="profile-menu" id="info-menu">
+            <summary aria-label="Dashboard information and links" title="Dashboard options">
+              <span class="avatar-circle" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="8" r="4"/>
+                  <path d="M5 20a7 7 0 0 1 14 0"/>
+                </svg>
+              </span>
+              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </summary>
+            <div class="profile-popover">
+              <button type="button" id="about-button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
+                <span>About the Dashboard</span>
+              </button>
+              <a href="DATA_SOURCE.md" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+                <span>Data Source &amp; Limits</span>
+              </a>
+              <button type="button" data-go-upload>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+                <span>Load Another CSV</span>
+              </button>
+              <hr>
+              <button type="button" id="reset-all-button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                <span>Reset All Filters</span>
+              </button>
+            </div>
+          </details>
+        </div>
+      </header>
+
+      <!-- Shared context filter bar (shown on Dashboard & Analytics; Review & Log integrate full inline filters) -->
+      <form id="filters" class="filter-strip" aria-label="Shared request filters">
+        <label class="field-group">
+          <span>Borough</span>
+          <select id="borough"></select>
+        </label>
+        <label class="field-group">
+          <span>Problem</span>
+          <select id="problem"></select>
+        </label>
+        <button type="reset" id="clear-shared-filters" class="quiet-button" hidden>Clear filters</button>
+        <span id="shared-status-note" class="filter-status-note"></span>
+      </form>
+
+      <!-- VIEW 1: DASHBOARD -->
+      <section class="page-view" data-page="dashboard">
+        <div class="metric-grid" aria-label="Request figures">
+          <article class="metric-card">
+            <div class="metric-icon icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+              </svg>
+            </div>
+            <div class="metric-body">
+              <strong id="count">—</strong>
+              <span class="metric-label">Total Requests</span>
+              <small id="count-sub">In current filtered view</small>
+            </div>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-icon icon-green" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="m9 12 2 2 4-4"/>
+              </svg>
+            </div>
+            <div class="metric-body">
+              <strong id="closed-count">—</strong>
+              <span class="metric-label">Closed Requests</span>
+              <small id="closed-share">—</small>
+            </div>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-icon icon-red" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7v5l3 2"/>
+              </svg>
+            </div>
+            <div class="metric-body">
+              <strong id="open-count">—</strong>
+              <span class="metric-label">Open Requests</span>
+              <small id="open-share">Active status, no close date</small>
+            </div>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-icon icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 3h12M6 21h12M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4"/>
+              </svg>
+            </div>
+            <div class="metric-body">
+              <strong id="elapsed">—</strong>
+              <span class="metric-label">Avg. Resolution Time</span>
+              <small id="elapsed-count">Valid closed records</small>
+            </div>
+          </article>
+        </div>
+
+        <div class="chart-grid-2">
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>Requests by Borough</h2>
+              <span class="panel-hint">Click bar to filter</span>
+            </div>
+            <div id="borough-chart" class="chart-box"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>Request Status</h2>
+              <span class="panel-hint">Source status breakdown</span>
+            </div>
+            <div class="donut-layout">
+              <div id="status-chart" class="donut-box"></div>
+              <div id="status-legend" class="chart-legend"></div>
+            </div>
+          </section>
+        </div>
+
+        <div class="chart-grid-2">
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>Daily Request Trend</h2>
+              <span class="panel-hint">Sample dates only</span>
+            </div>
+            <div id="day-chart" class="chart-box"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>Top 5 Problems</h2>
+              <span class="panel-hint">Click row to filter</span>
+            </div>
+            <div id="problem-summary" class="compact-table-wrap"></div>
+          </section>
+        </div>
+
+        <section class="panel dashboard-review">
+          <div class="panel-heading">
+            <div class="panel-title-inline">
+              <h2>Oldest Unresolved Requests (Review Queue)</h2>
+              <span class="soft-pill" id="dashboard-open-pill">0 open requests</span>
+            </div>
+            <button type="button" class="text-button" data-view="review">Open Review Queue →</button>
+          </div>
+          <p id="dashboard-review-summary" class="muted sub-summary"></p>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Request ID</th>
+                  <th>Borough</th>
+                  <th>Agency</th>
+                  <th>Problem</th>
+                  <th>Created Date</th>
+                  <th>Status</th>
+                  <th>Age (Open)</th>
+                </tr>
+              </thead>
+              <tbody id="dashboard-unresolved"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- VIEW 2: REVIEW QUEUE -->
+      <section class="page-view" data-page="review" hidden>
+        <div class="review-layout" id="review-layout">
+          <div class="review-main">
+            <div class="metric-grid metric-grid-3" aria-label="Review queue metrics">
+              <article class="metric-card">
+                <div class="metric-icon icon-blue" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+                  </svg>
+                </div>
+                <div class="metric-body">
+                  <strong id="review-open-metric">—</strong>
+                  <span class="metric-label">Open Requests</span>
+                  <small id="review-eligible-sub">Eligible unresolved records</small>
+                </div>
+              </article>
+
+              <article class="metric-card">
+                <div class="metric-icon icon-blue" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="17" rx="2"/>
+                    <path d="M16 2v4M8 2v4M3 10h18"/>
+                  </svg>
+                </div>
+                <div class="metric-body">
+                  <strong id="review-oldest-metric">—</strong>
+                  <span class="metric-label">Oldest Open Request</span>
+                  <small>Since creation date</small>
+                </div>
+              </article>
+
+              <article class="metric-card">
+                <div class="metric-icon icon-blue" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 7v5l3 2"/>
+                  </svg>
+                </div>
+                <div class="metric-body">
+                  <strong id="review-average-metric">—</strong>
+                  <span class="metric-label">Average Age (Open)</span>
+                  <small id="review-ambiguous-inline">0 ambiguous excluded</small>
+                </div>
+              </article>
+            </div>
+
+            <form class="inline-filters" aria-label="Review queue filters">
+              <label class="field-group">
+                <span>Borough</span>
+                <select id="review-borough-filter"></select>
+              </label>
+              <label class="field-group">
+                <span>Problem</span>
+                <select id="review-problem-filter"></select>
+              </label>
+              <label class="field-group">
+                <span>Agency</span>
+                <select id="review-agency-filter"></select>
+              </label>
+              <label class="field-group">
+                <span>Status</span>
+                <select id="review-status-filter">
+                  <option value="">All Eligible</option>
+                  <option>Open</option>
+                  <option>In Progress</option>
+                  <option>Assigned</option>
+                  <option>Pending</option>
+                </select>
+              </label>
+              <label class="field-group">
+                <span>Sort by</span>
+                <select id="review-sort">
+                  <option value="oldest">Age (Oldest First)</option>
+                  <option value="newest">Age (Newest First)</option>
+                </select>
+              </label>
+              <label class="field-group field-search">
+                <span>Search</span>
+                <span class="search-wrap">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"/>
+                    <path d="m21 21-4.35-4.35"/>
+                  </svg>
+                  <input id="review-search-filter" type="search" placeholder="Search by Request ID or Problem...">
+                </span>
+              </label>
+            </form>
+
+            <section class="panel table-panel">
+              <div class="table-meta-bar">
+                <p id="ambiguous-count" class="muted"></p>
+                <button type="button" id="toggle-details-btn" class="quiet-button" hidden>Show Details</button>
+              </div>
+              <div class="table-scroll">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Request ID</th>
+                      <th>Borough</th>
+                      <th>Agency</th>
+                      <th>Problem</th>
+                      <th>Created Date</th>
+                      <th>Status</th>
+                      <th>Age (Open)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="unresolved-requests"></tbody>
+                </table>
+              </div>
+              <div class="pager-bar">
+                <span id="review-page-label" class="pager-summary"></span>
+                <nav id="review-pager" class="pager-nav" aria-label="Review queue pages"></nav>
+              </div>
+            </section>
+          </div>
+
+          <aside class="panel details-drawer" id="details-drawer" aria-label="Request details">
+            <div class="drawer-header">
+              <div class="drawer-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+                </svg>
+                <h2>Request Details</h2>
+              </div>
+              <button type="button" id="close-details-btn" class="icon-close-btn" aria-label="Close request details" title="Close details panel">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12"/>
+                </svg>
+              </button>
+            </div>
+            <div id="selected-request-content" class="details-body">
+              <p class="muted">Select a request in the queue to inspect its details.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- VIEW 3: REQUEST LOG -->
+      <section class="page-view" data-page="log" hidden>
+        <div class="metric-grid" aria-label="Request log summary">
+          <article class="metric-card">
+            <div class="metric-icon icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+              </svg>
+            </div>
+            <div class="metric-body">
+              <strong id="log-count">—</strong>
+              <span class="metric-label">Total Requests</span>
+              <small>Matching dataset filters</small>
+            </div>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-icon icon-green" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="m9 12 2 2 4-4"/>
+              </svg>
+            </div>
+            <div class="metric-body">
+              <strong id="log-closed-count">—</strong>
+              <span class="metric-label">Closed Requests</span>
+              <small id="log-closed-share">—</small>
+            </div>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-icon icon-red" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7v5l3 2"/>
+              </svg>
+            </div>
+            <div class="metric-body">
+              <strong id="log-open-count">—</strong>
+              <span class="metric-label">Open Requests</span>
+              <small id="log-open-share">—</small>
+            </div>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-icon icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 3h12M6 21h12M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4"/>
+              </svg>
+            </div>
+            <div class="metric-body">
+              <strong id="log-elapsed">—</strong>
+              <span class="metric-label">Avg. Resolution Time</span>
+              <small id="log-elapsed-count">—</small>
+            </div>
+          </article>
+        </div>
+
+        <form id="log-filters" class="inline-filters" aria-label="Request log filters">
+          <label class="field-group">
+            <span>Borough</span>
+            <select id="log-borough-filter"></select>
+          </label>
+          <label class="field-group">
+            <span>Problem</span>
+            <select id="log-problem-filter"></select>
+          </label>
+          <label class="field-group">
+            <span>Agency</span>
+            <select id="agency-filter"></select>
+          </label>
+          <label class="field-group">
+            <span>Status</span>
+            <select id="status-filter"></select>
+          </label>
+          <label class="field-group field-search">
+            <span>Search</span>
+            <span class="search-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"/>
+                <path d="m21 21-4.35-4.35"/>
+              </svg>
+              <input id="search-filter" type="search" placeholder="Search by Request ID, Problem, or Agency...">
+            </span>
+          </label>
+          <button type="button" id="clear-log" class="quiet-button" hidden>Clear filters</button>
+        </form>
+
+        <section class="panel table-panel">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Request ID</th>
+                  <th>Borough</th>
+                  <th>Agency</th>
+                  <th>Problem</th>
+                  <th scope="col" aria-sort="descending"><button type="button" data-sort="createdStamp">Created Date</button></th>
+                  <th scope="col"><button type="button" data-sort="closedStamp">Closed Date</button></th>
+                  <th scope="col"><button type="button" data-sort="status">Status</button></th>
+                  <th scope="col"><button type="button" data-sort="elapsed">Resolution Time</button></th>
+                </tr>
+              </thead>
+              <tbody id="requests"></tbody>
+            </table>
+          </div>
+          <div class="pager-bar">
+            <span id="page-label" class="pager-summary"></span>
+            <nav id="log-pager" class="pager-nav" aria-label="Request log pages"></nav>
+          </div>
+        </section>
+      </section>
+
+      <!-- VIEW 4: ANALYTICS -->
+      <section class="page-view" data-page="analytics" hidden>
+        <div class="metric-grid" aria-label="Analytics metrics">
+          <article class="metric-card">
+            <div class="metric-icon icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+              </svg>
+            </div>
+            <div class="metric-body">
+              <strong id="analytics-total">—</strong>
+              <span class="metric-label">Total Requests</span>
+              <small id="analytics-scope">Current dataset</small>
+            </div>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-icon icon-green" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="m9 12 2 2 4-4"/>
+              </svg>
+            </div>
+            <div class="metric-body">
+              <strong id="analytics-closed">—</strong>
+              <span class="metric-label">Closed Requests</span>
+              <small id="analytics-closed-share">—</small>
+            </div>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-icon icon-red" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7v5l3 2"/>
+              </svg>
+            </div>
+            <div class="metric-body">
+              <strong id="analytics-open">—</strong>
+              <span class="metric-label">Open Requests</span>
+              <small id="analytics-open-share">—</small>
+            </div>
+          </article>
+
+          <article class="metric-card">
+            <div class="metric-icon icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 3h12M6 21h12M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4"/>
+              </svg>
+            </div>
+            <div class="metric-body">
+              <strong id="analytics-elapsed">—</strong>
+              <span class="metric-label">Avg. Resolution Time</span>
+              <small id="analytics-elapsed-count">—</small>
+            </div>
+          </article>
+        </div>
+
+        <div class="chart-grid-2">
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>Requests by Borough</h2>
+              <span class="panel-hint">Count · zero baseline</span>
+            </div>
+            <div id="analytics-borough-chart" class="chart-box"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>Daily Request Trend</h2>
+              <span class="panel-hint">Available sample dates</span>
+            </div>
+            <div id="analytics-day-chart" class="chart-box"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>Requests by Problem (Top 5)</h2>
+              <span class="panel-hint">Remaining grouped as Other</span>
+            </div>
+            <div class="donut-layout">
+              <div id="analytics-problem-chart" class="donut-box"></div>
+              <div id="analytics-problem-legend" class="chart-legend"></div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>Resolution Time by Borough</h2>
+              <span class="panel-hint">Valid closed records only</span>
+            </div>
+            <div id="resolution-borough-chart" class="chart-box"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- VIEW 5: DATA UPLOAD -->
+      <section class="page-view" data-page="upload" hidden>
+        <div class="upload-layout">
+          <div class="upload-main">
+            <section class="panel upload-card">
+              <label class="drop-zone" id="drop-zone" for="upload">
+                <span class="drop-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 16V4m0 0-4 4m4-4 4 4"/>
+                    <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+                  </svg>
+                </span>
+                <strong>Upload CSV File</strong>
+                <span class="drop-sub">Drag and drop your file here, or click to browse</span>
+                <span class="choose-file-btn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>
+                  </svg>
+                  <span>Choose File</span>
+                </span>
+                <span class="drop-meta">Supported format: CSV &nbsp;|&nbsp; Recommended: ≤ 50 MB</span>
+                <input id="upload" type="file" accept=".csv,text/csv">
+              </label>
+              <div id="upload-feedback" class="upload-feedback" hidden></div>
+            </section>
+
+            <section class="panel history-card">
+              <div class="panel-heading">
+                <h2>Upload History</h2>
+                <span class="panel-hint">Current browser session</span>
+              </div>
+              <div class="table-scroll">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>File Name</th>
+                      <th>Records</th>
+                      <th>Upload Time</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="upload-history-body"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <aside class="upload-side">
+            <section class="panel requirements-card">
+              <div class="req-header">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>
+                </svg>
+                <h2>File Requirements</h2>
+              </div>
+              <ul class="req-list">
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+                  <span>File must be in CSV (.csv) format with a header row</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+                  <span>Should contain service request records</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+                  <span>Required columns: Unique Key, Created Date, Closed Date, Agency, Problem, Borough, Status (underscore aliases supported)</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+                  <span>Recommended maximum file size: 50 MB</span>
+                </li>
+              </ul>
+            </section>
+
+            <section class="note-callout">
+              <div class="note-callout-head">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"/>
+                  <path d="M12 16v-4M12 8h.01"/>
+                </svg>
+                <h3>Note</h3>
+              </div>
+              <p>After upload, the dashboard, review queue, request log, and analytics will be refreshed using the new data. Uploaded CSV files stay local inside your browser session.</p>
+              <p class="note-sub">Street addresses and coordinates are omitted from the bundled extract, so geographic maps are not displayed.</p>
+            </section>
+          </aside>
+        </div>
+      </section>
+
+      <footer class="content-footer">
+        Figures reflect the loaded extract only. <a href="DATA_SOURCE.md" target="_blank" rel="noopener">Data source and limitations</a>
+      </footer>
+    </main>
+  </div>
+
+  <dialog id="source-dialog" aria-labelledby="source-title">
+    <div class="dialog-header">
+      <h2 id="source-title">Request Source Record</h2>
+      <button id="close-source" type="button" class="icon-close-btn" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <dl id="source-fields" class="source-fields"></dl>
+  </dialog>
+
+  <dialog id="about-dialog" aria-labelledby="about-title">
+    <div class="dialog-header">
+      <h2 id="about-title">About this dashboard</h2>
+      <button type="button" class="icon-close-btn" data-close-about aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <p>This local service-review tool summarizes the loaded City 311 request CSV inside your browser. It helps operations analysts surface aging unresolved cases, inspect individual source records, and compare volume and closure times across boroughs.</p>
+    <p>It does not require accounts or authentication, and figures reflect only the loaded extract rather than citywide totals.</p>
+    <p><a href="DATA_SOURCE.md" target="_blank" rel="noopener">Read the source documentation and data limitations →</a></p>
+  </dialog>
+</body>
+</html>
