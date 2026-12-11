@@ -1040,6 +1040,45 @@ byId("reset-all-button").addEventListener("click", () => {
   resetAllFilters();
 });
 
+const SESSION_KEY = "city311_session";
+
+function loadSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function syncAuthMenu() {
+  const session = loadSession();
+  const nameEl = byId("profile-name");
+  const emailEl = byId("profile-email");
+  const actionLabel = byId("auth-action-label");
+  if (session && session.email) {
+    nameEl.textContent = session.name || "Signed-in Analyst";
+    emailEl.textContent = session.email;
+    actionLabel.textContent = "Sign Out";
+  } else {
+    nameEl.textContent = "Guest Session";
+    emailEl.textContent = "Local browser review";
+    actionLabel.textContent = "Sign In";
+  }
+}
+
+byId("auth-action-btn").addEventListener("click", () => {
+  byId("info-menu").open = false;
+  const session = loadSession();
+  if (session) {
+    sessionStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_KEY);
+  }
+  window.location.href = "signin.html";
+});
+
+syncAuthMenu();
+
 // Alerts popover toggle
 const alertsButton = byId("alerts-button");
 const alertsPopover = byId("alerts-popover");

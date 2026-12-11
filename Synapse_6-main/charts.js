@@ -1,20 +1,15 @@
 const NS = "http://www.w3.org/2000/svg";
 
 export const DONUT_COLORS = [
-  "#1e558c",
-  "#3b7cc0",
-  "#5ea1db",
-  "#92c0e9",
-  "#bfd9f2",
-  "#b8c2cc",
+  "#0DB9A5", "#0DB9A5", "#0DB9A5", "#0DB9A5", "#0DB9A5", "#0DB9A5",
 ];
 
 export const STATUS_COLORS = {
-  Closed: "#1e558c",
-  "In Progress": "#f59e0b",
-  Open: "#dc2626",
-  Assigned: "#3b82f6",
-  Pending: "#8b5cf6",
+  Closed: "#0DB9A5",
+  "In Progress": "#0DB9A5",
+  Open: "#F0784B",
+  Assigned: "#0DB9A5",
+  Pending: "#0DB9A5",
   Unspecified: "#94a3b8",
 };
 
@@ -130,8 +125,6 @@ export function boroughChart(target, entries, options = {}) {
   }
 
   const slot = available / entries.length;
-  const minVal = Math.min(...entries.map(([, count]) => count));
-
   entries.forEach(([name, count], index) => {
     const barWidth = Math.min(54, slot * 0.62);
     const x = left + index * slot + (slot - barWidth) / 2;
@@ -140,12 +133,12 @@ export function boroughChart(target, entries, options = {}) {
     const y = floor - height;
     const isSelected = activeBorough && activeBorough === name;
     const isDimmed = activeBorough && activeBorough !== name;
-    const isSmallestTier = entries.length > 2 && count === minVal && count < rawMax * 0.35;
-    const fill = isSelected ? "#1971d4" : (isSmallestTier ? "#8bb8e4" : "#225891");
+    const fill = "#0DB9A5";
 
     const path = svgNode("path", {
       d: topRoundedBarPath(x, y, barWidth, height, 4),
       fill,
+      "fill-opacity": isSelected ? "1" : isDimmed ? "0.28" : "0.82",
       class: "borough-bar" + (isDimmed ? " is-dimmed" : ""),
       tabindex: onSelect ? "0" : "-1",
     });
@@ -196,8 +189,8 @@ export function dayChart(target, entries) {
   const defs = svgNode("defs", {});
   const grad = svgNode("linearGradient", {id: gradientId, x1: "0", y1: "0", x2: "0", y2: "1"});
   grad.append(
-    svgNode("stop", {offset: "0%", "stop-color": "#1971d4", "stop-opacity": "0.28"}),
-    svgNode("stop", {offset: "100%", "stop-color": "#1971d4", "stop-opacity": "0.02"}),
+    svgNode("stop", {offset: "0%", "stop-color": "#0DB9A5", "stop-opacity": "0.28"}),
+    svgNode("stop", {offset: "100%", "stop-color": "#0DB9A5", "stop-opacity": "0.02"}),
   );
   defs.append(grad);
   chart.append(defs);
@@ -277,6 +270,7 @@ export function donutChart(target, entries, total, label, palette = DONUT_COLORS
       r: radius,
       fill: "none",
       stroke: color,
+      "stroke-opacity": Array.isArray(palette) ? Math.max(0.42, 1 - index * 0.11) : (name === "Open" ? 1 : name === "Unspecified" ? 0.55 : 0.82),
       "stroke-width": 24,
       "stroke-dasharray": `${length} ${Math.max(0, circumference - length)}`,
       "stroke-dashoffset": -offset,
@@ -343,11 +337,12 @@ export function resolutionChart(target, entries) {
     const height = value.mean > 0 ? Math.max(3, proportional) : 0;
     const y = floor - height;
     const isLowest = entries.length > 2 && value.mean === minMean;
-    const fill = isLowest ? "#a4c7e8" : "#4484c4";
+    const fill = "#0DB9A5";
 
     const path = svgNode("path", {
       d: topRoundedBarPath(x, y, barWidth, height, 4),
       fill,
+      "fill-opacity": isLowest ? "0.58" : "0.88",
     });
     path.append(svgNode("title", {}, `${fullBorough(name)}: ${value.mean.toFixed(1)} hrs (${countLabel(value.count)} closed records)`));
 

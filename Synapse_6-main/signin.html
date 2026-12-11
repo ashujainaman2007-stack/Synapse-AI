@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign In – City 311 Service Request Analytics</title>
+  <link rel="stylesheet" href="signin.css">
+  <script type="module" src="signin.js"></script>
+</head>
+<body>
+  <div class="auth-shell">
+    <div class="bg-diagonal" aria-hidden="true"></div>
+    <div class="bg-accent-stripe" aria-hidden="true"></div>
+
+    <!-- Custom vector bridge + skyline backdrop inspired by NYC infrastructure -->
+    <svg class="city-skyline" viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="skyGlow" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#a7e6df" stop-opacity="0.55"/>
+          <stop offset="65%" stop-color="#6cc7be" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#053b42" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#c6e1ea" stop-opacity="0.72"/>
+          <stop offset="45%" stop-color="#6fa6b8" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="#022a31" stop-opacity="0.85"/>
+        </linearGradient>
+        <linearGradient id="cityFade" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#628ca1" stop-opacity="0.55"/>
+          <stop offset="38%" stop-color="#0d4f58" stop-opacity="0.88"/>
+          <stop offset="75%" stop-color="#042f36" stop-opacity="0.96"/>
+          <stop offset="100%" stop-color="#022329" stop-opacity="0.98"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Soft teal halo behind downtown towers -->
+      <circle cx="490" cy="230" r="142" fill="url(#skyGlow)"/>
+
+      <!-- Far background skyline silhouettes -->
+      <g fill="#7ca5b8" fill-opacity="0.28">
+        <rect x="260" y="185" width="22" height="82"/>
+        <rect x="288" y="160" width="28" height="107"/>
+        <rect x="322" y="195" width="20" height="72"/>
+        <rect x="352" y="148" width="24" height="119"/>
+        <rect x="382" y="175" width="28" height="92"/>
+        <rect x="448" y="138" width="24" height="129"/>
+        <rect x="520" y="168" width="32" height="99"/>
+        <rect x="645" y="152" width="26" height="115"/>
+        <rect x="750" y="176" width="34" height="91"/>
+        <rect x="815" y="145" width="28" height="122"/>
+      </g>
+
+      <!-- Foreground detailed skyline -->
+      <g fill="url(#cityFade)">
+        <!-- Left towers near bridge -->
+        <rect x="392" y="165" width="24" height="102"/>
+        <rect x="421" y="140" width="22" height="127"/>
+        <path d="M465 267V112h8V95h6V72h2v23h6v17h8v155Z"/>
+        <rect x="502" y="156" width="28" height="111"/>
+        <rect x="536" y="128" width="25" height="139"/>
+        <rect x="568" y="172" width="24" height="95"/>
+        <rect x="598" y="148" width="30" height="119"/>
+        <path d="M635 267V102h26v165Z"/>
+        <rect x="644" y="88" width="8" height="14"/>
+        <rect x="668" y="162" width="24" height="105"/>
+        <rect x="699" y="132" width="34" height="135"/>
+        <rect x="739" y="174" width="26" height="93"/>
+        <path d="M774 267V96h22l8 16v155Z"/>
+        <rect x="814" y="154" width="30" height="113"/>
+        <rect x="854" y="180" width="32" height="87"/>
+        <!-- Subtle foliage strip -->
+        <path d="M235 267c14-12 36-10 50 0 12-10 34-10 46 0 14-11 32-11 46 0 18-13 42-11 58 0 14-10 34-10 48 0 16-12 38-11 54 0 16-10 38-10 54 0 18-12 42-11 60 0 14-10 34-9 48 0 18-11 40-10 56 0 16-9 34-9 48 0H235Z" fill="#06454c" fill-opacity="0.88"/>
+      </g>
+
+      <!-- Subtle window grid accents on main towers -->
+      <g fill="#7ee3d6" fill-opacity="0.32">
+        <rect x="472" y="124" width="3" height="120"/>
+        <rect x="480" y="124" width="3" height="120"/>
+        <rect x="642" y="114" width="2" height="130"/>
+        <rect x="648" y="114" width="2" height="130"/>
+        <rect x="653" y="114" width="2" height="130"/>
+        <rect x="782" y="112" width="3" height="132"/>
+        <rect x="789" y="118" width="3" height="126"/>
+      </g>
+
+      <!-- Cable-stayed bridge on the left -->
+      <g stroke="#507b92" fill="none">
+        <line x1="0" y1="242" x2="430" y2="246" stroke="#36657d" stroke-width="5"/>
+        <line x1="0" y1="247" x2="430" y2="250" stroke="#7fb3c8" stroke-width="1.5"/>
+        <!-- Bridge tower -->
+        <path d="M202 267 214 102h8l12 165" fill="#4f7b92" stroke="none"/>
+        <rect x="209" y="178" width="18" height="4" fill="#3a6378" stroke="none"/>
+        <rect x="212" y="142" width="12" height="3" fill="#3a6378" stroke="none"/>
+        <!-- Stay cables -->
+        <g stroke="#5c8aa1" stroke-width="1.2" opacity="0.82">
+          <line x1="215" y1="112" x2="52" y2="242"/>
+          <line x1="215" y1="126" x2="88" y2="242"/>
+          <line x1="215" y1="140" x2="122" y2="243"/>
+          <line x1="215" y1="154" x2="155" y2="243"/>
+          <line x1="215" y1="168" x2="184" y2="243"/>
+          <line x1="221" y1="112" x2="390" y2="245"/>
+          <line x1="221" y1="126" x2="356" y2="245"/>
+          <line x1="221" y1="140" x2="322" y2="245"/>
+          <line x1="221" y1="154" x2="288" y2="244"/>
+          <line x1="221" y1="168" x2="256" y2="244"/>
+        </g>
+        <!-- Bridge piers -->
+        <rect x="92" y="244" width="8" height="23" fill="#467187" stroke="none"/>
+        <rect x="332" y="246" width="8" height="21" fill="#467187" stroke="none"/>
+      </g>
+
+      <!-- Water surface & reflections -->
+      <rect x="0" y="267" width="1440" height="53" fill="url(#waterGrad)"/>
+      <line x1="0" y1="267" x2="1440" y2="267" stroke="#8ec8d2" stroke-opacity="0.55" stroke-width="1"/>
+    </svg>
+
+    <main class="auth-container">
+      <!-- LEFT HERO COLUMN -->
+      <section class="hero-pane" aria-label="City 311 overview">
+        <a class="brand-lockup" href="index.html" aria-label="Go to City 311 Dashboard">
+          <span class="brand-bar" aria-hidden="true"></span>
+          <span>
+            <strong class="brand-name">City 311</strong>
+            <span class="brand-sub">Service Request Analytics</span>
+          </span>
+        </a>
+
+        <div class="hero-copy">
+          <h1>Data-Driven<br>City Services</h1>
+          <p>Analyze service requests, track issues, and support a more responsive city.</p>
+        </div>
+
+        <ul class="feature-pillars" aria-label="Platform capabilities">
+          <li>
+            <span class="pillar-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 20h16"/>
+                <rect x="5.5" y="13" width="3" height="4.5" rx="0.6"/>
+                <rect x="10.5" y="9" width="3" height="8.5" rx="0.6"/>
+                <rect x="15.5" y="5" width="3" height="12.5" rx="0.6"/>
+              </svg>
+            </span>
+            <span>Analyze<br>Requests</span>
+          </li>
+          <li>
+            <span class="pillar-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/>
+                <path d="m3 12 9 4.5 9-4.5"/>
+                <path d="m3 16.5 9 4.5 9-4.5"/>
+              </svg>
+            </span>
+            <span>Review &amp;<br>Validate</span>
+          </li>
+          <li>
+            <span class="pillar-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <circle cx="12" cy="12" r="5"/>
+                <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+                <path d="m15.5 8.5 5-5"/>
+              </svg>
+            </span>
+            <span>Improve<br>Response</span>
+          </li>
+        </ul>
+      </section>
+
+      <!-- RIGHT FLOATING SIGN-IN CARD -->
+      <section class="auth-card-wrap" aria-label="Sign in form">
+        <div class="auth-card">
+          <div class="card-head">
+            <h2 id="auth-title">Sign In</h2>
+            <p id="auth-subtitle">Access your City 311 dashboard</p>
+          </div>
+
+          <div id="auth-alert" class="auth-alert" role="alert" hidden></div>
+
+          <form id="auth-form" novalidate>
+            <div class="input-stack">
+              <div class="field-box" id="name-field-wrap" hidden>
+                <label class="sr-only" for="auth-name">Full name</label>
+                <span class="field-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="4"/>
+                    <path d="M5 20a7 7 0 0 1 14 0"/>
+                  </svg>
+                </span>
+                <input id="auth-name" name="name" type="text" autocomplete="name" placeholder="Enter your full name">
+              </div>
+
+              <div class="field-box">
+                <label class="sr-only" for="auth-email">Email address</label>
+                <span class="field-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="5" width="18" height="14" rx="2"/>
+                    <path d="m3 7 9 6 9-6"/>
+                  </svg>
+                </span>
+                <input id="auth-email" name="email" type="email" autocomplete="email" placeholder="Enter your email" required>
+              </div>
+
+              <div class="field-box" id="password-field-wrap">
+                <label class="sr-only" for="auth-password">Password</label>
+                <span class="field-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="5" y="11" width="14" height="10" rx="2"/>
+                    <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                    <circle cx="12" cy="16" r="1" fill="currentColor"/>
+                  </svg>
+                </span>
+                <input id="auth-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+                <button type="button" id="toggle-password" class="eye-btn" aria-label="Show password" aria-pressed="false">
+                  <svg id="eye-off-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M17.94 17.94A10.9 10.9 0 0 1 12 20c-7 0-11-8-11-8a20.8 20.8 0 0 1 5.06-5.94"/>
+                    <path d="M9.9 4.24A10.9 10.9 0 0 1 12 4c7 0 11 8 11 8a21.2 21.2 0 0 1-3.16 4.19"/>
+                    <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+                    <path d="m2 2 20 20"/>
+                  </svg>
+                  <svg id="eye-on-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-options" id="form-options">
+              <label class="remember-check">
+                <input id="remember-me" type="checkbox">
+                <span>Remember me</span>
+              </label>
+              <button type="button" id="forgot-btn" class="teal-link">Forgot password?</button>
+            </div>
+
+            <button type="submit" id="submit-btn" class="primary-teal-btn">Sign In</button>
+          </form>
+
+          <div id="oauth-section">
+            <div class="or-divider" role="separator"><span>OR</span></div>
+
+            <button type="button" id="google-btn" class="google-btn">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.04 3.02l3.3 2.56c1.92-1.77 3.03-4.38 3.03-7.48 0-.72-.06-1.41-.19-2.08H12Z"/>
+                <path fill="#34A853" d="M12 22c2.75 0 5.06-.91 6.75-2.46l-3.3-2.56c-.91.61-2.08.97-3.45.97-2.65 0-4.9-1.79-5.7-4.2H2.89v2.64A10.19 10.19 0 0 0 12 22Z"/>
+                <path fill="#4A90E2" d="M6.3 13.75a6.1 6.1 0 0 1 0-3.5V7.61H2.89a10.2 10.2 0 0 0 0 8.78l3.41-2.64Z"/>
+                <path fill="#FBBC05" d="M12 6.05c1.5 0 2.84.51 3.9 1.52l2.92-2.92C17.05 2.99 14.74 2 12 2A10.19 10.19 0 0 0 2.89 7.61l3.41 2.64c.8-2.41 3.05-4.2 5.7-4.2Z"/>
+              </svg>
+              <span>Continue with Google</span>
+            </button>
+          </div>
+
+          <p class="auth-switch" id="auth-switch">
+            <span id="switch-prompt">Don&rsquo;t have an account?</span>
+            <button type="button" id="switch-mode-btn" class="teal-link">Sign Up</button>
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
