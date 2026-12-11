@@ -1085,23 +1085,51 @@ svg {
 }
 
 .pill-progress {
-  background: var(--amber-bg);
-  color: var(--navy);
+  background: #fef3c7;
+  color: #92400e;
+  box-shadow: inset 3px 0 #f59e0b;
 }
 
 .pill-assigned {
-  background: var(--teal-soft);
-  color: var(--navy);
+  background: #e0f2fe;
+  color: #075985;
+  box-shadow: inset 3px 0 #0284c7;
 }
 
 .pill-pending {
-  background: var(--teal-soft);
-  color: var(--navy);
+  background: #f3e8ff;
+  color: #6b21a8;
+  box-shadow: inset 3px 0 #7c3aed;
 }
 
 .pill-other {
   background: #f1f5f9;
   color: #475569;
+}
+
+.selected-row td .status-pill {
+  outline: 1px solid rgba(15, 34, 54, 0.14);
+}
+
+.api-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 15px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: var(--coral-soft);
+  border: 1px solid rgba(240, 120, 75, 0.45);
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.api-error-banner .quiet-button {
+  height: 32px;
+  padding: 0 12px;
+  flex-shrink: 0;
 }
 
 .age-pill {

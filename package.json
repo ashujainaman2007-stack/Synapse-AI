@@ -1,16 +1,25 @@
 {
   "name": "synapse_6-main",
   "version": "1.0.0",
-  "description": "��#\u0000 \u0000S\u0000y\u0000n\u0000a\u0000p\u0000s\u0000e\u0000-\u0000A\u0000I\u0000\r\u0000 \u0000",
-  "main": "index.js",
+  "description": "City 311 Service Review backend and dashboard",
+  "main": "backend/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node backend/server.js",
+    "dev": "nodemon backend/server.js",
+    "seed": "node backend/scripts/seedSample.js",
+    "test:unit": "node backend/scripts/unitTests.js",
+    "test": "node backend/scripts/unitTests.js && node backend/scripts/verifyApi.js"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ashujainaman2007-stack/Synapse-AI.git"
   },
-  "keywords": [],
+  "keywords": [
+    "city-311",
+    "express",
+    "supabase",
+    "analytics"
+  ],
   "author": "",
   "license": "ISC",
   "type": "commonjs",

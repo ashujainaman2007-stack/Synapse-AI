@@ -1,5 +1,3 @@
-import {readRequests} from "./csv.js";
-import {byBorough, byProblem, daily, dateIssues, distinct, meanElapsed, prepare, resolutionByBorough, unresolvedReview} from "./counts.js";
 import {boroughChart, dayChart, donutChart, DONUT_COLORS, resolutionChart, STATUS_COLORS} from "./charts.js";
 
 const byId = id => document.getElementById(id);
@@ -20,16 +18,21 @@ const reviewStatusFilter = byId("review-status-filter");
 const reviewSortSelect = byId("review-sort");
 const reviewSearchFilter = byId("review-search-filter");
 
-let requests = [];
+let apiBase = "";
 let activeView = "dashboard";
 let currentPage = 0;
 let reviewPage = 0;
-let loadVersion = 0;
 let sortField = "createdStamp";
 let sortDirection = -1;
 let selectedRequestId = "";
 let selectedLogId = "";
 let drawerClosed = false;
+let overviewSeq = 0;
+let logSeq = 0;
+let reviewSeq = 0;
+let searchTimer = null;
+let reviewSearchTimer = null;
+let cachedFacets = {boroughs: [], problems: [], agencies: [], statuses: []};
 const uploadHistory = [];
 
 const sortButtons = [...document.querySelectorAll("[data-sort]")];
@@ -40,6 +43,54 @@ const pageInfo = {
   analytics: ["Analytics", "Analyze service request patterns, resolution performance, and borough-wise insights."],
   upload: ["Data Upload", "Upload a City 311 service request dataset (CSV) to analyze and review."],
 };
+
+async function resolveApiBase() {
+  if (apiBase) return apiBase;
+  const candidates = window.location.protocol === "file:"
+    ? ["http://127.0.0.1:3000"]
+    : ["", "http://127.0.0.1:3000"];
+
+  for (const candidate of candidates) {
+    try {
+      const res = await fetch(`${candidate}/api/health`);
+      if (res.ok || res.status === 503) {
+        apiBase = candidate;
+        return apiBase;
+      }
+    } catch {
+      // Try next candidate
+    }
+  }
+  apiBase = "";
+  return apiBase;
+}
+
+async function apiFetch(path, options = {}) {
+  const base = await resolveApiBase();
+  const response = await fetch(`${base}${path}`, options);
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  if (!response.ok || (payload && payload.ok === false)) {
+    const message = payload?.error?.message || `Request failed with status ${response.status}.`;
+    throw new Error(message);
+  }
+  return payload;
+}
+
+function buildQuery(params) {
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      qs.set(key, String(value));
+    }
+  }
+  const str = qs.toString();
+  return str ? `?${str}` : "";
+}
 
 function titleCase(text) {
   if (!text) return "";
@@ -126,26 +177,26 @@ function svgIcon(paths) {
   return svg;
 }
 
-function setBoroughFilter(value) {
-  for (const select of boroughSelects) select.value = value;
-  currentPage = 0;
-  reviewPage = 0;
-  render();
-}
-
-function setProblemFilter(value) {
-  for (const select of problemSelects) select.value = value;
-  currentPage = 0;
-  reviewPage = 0;
-  render();
-}
-
 function getSelectedBorough() {
   return boroughSelects[0].value;
 }
 
 function getSelectedProblem() {
   return problemSelects[0].value;
+}
+
+function setBoroughFilter(value) {
+  for (const select of boroughSelects) select.value = value;
+  currentPage = 0;
+  reviewPage = 0;
+  refreshAllViews();
+}
+
+function setProblemFilter(value) {
+  for (const select of problemSelects) select.value = value;
+  currentPage = 0;
+  reviewPage = 0;
+  refreshAllViews();
 }
 
 function populateSelect(select, values, placeholder, formatLabel = value => value) {
@@ -155,14 +206,17 @@ function populateSelect(select, values, placeholder, formatLabel = value => valu
   if (values.includes(prev)) select.value = prev;
 }
 
-function compareRows(left, right) {
-  const a = left[sortField];
-  const b = right[sortField];
-  if (a === b) return left.id.localeCompare(right.id);
-  if (a === null || a === "") return 1;
-  if (b === null || b === "") return -1;
-  const step = typeof a === "number" ? a - b : String(a).localeCompare(String(b));
-  return step * sortDirection;
+function syncFacetDropdowns(facets) {
+  cachedFacets = facets || {boroughs: [], problems: [], agencies: [], statuses: []};
+  for (const select of boroughSelects) {
+    populateSelect(select, cachedFacets.boroughs, "All Boroughs", titleCase);
+  }
+  for (const select of problemSelects) {
+    populateSelect(select, cachedFacets.problems, "All Problems");
+  }
+  populateSelect(agencyFilter, cachedFacets.agencies, "All Agencies");
+  populateSelect(reviewAgencyFilter, cachedFacets.agencies, "All Agencies");
+  populateSelect(statusFilter, cachedFacets.statuses, "All Status");
 }
 
 function updateSortLabels() {
@@ -187,7 +241,7 @@ for (const button of sortButtons) {
     }
     updateSortLabels();
     currentPage = 0;
-    render();
+    loadRequestLog();
   });
 }
 
@@ -278,8 +332,7 @@ function buildLegend(target, entries, total, palette, onClick) {
   target.replaceChildren(...nodes);
 }
 
-function renderProblems(target, visible) {
-  const entries = byProblem(visible).slice(0, 5);
+function renderProblemsTable(target, topProblems, totalCount) {
   const activeProb = getSelectedProblem();
   const table = document.createElement("table");
   table.className = "data-table";
@@ -294,16 +347,16 @@ function renderProblems(target, visible) {
   table.append(head);
 
   const body = document.createElement("tbody");
-  for (const [name, count] of entries) {
+  for (const item of topProblems) {
     const row = document.createElement("tr");
-    row.className = "is-clickable" + (activeProb === name ? " is-active" : "");
-    row.title = activeProb === name ? "Click to clear problem filter" : "Click to filter by " + name;
-    row.addEventListener("click", () => setProblemFilter(activeProb === name ? "" : name));
+    row.className = "is-clickable" + (activeProb === item.problem ? " is-active" : "");
+    row.title = activeProb === item.problem ? "Click to clear problem filter" : "Click to filter by " + item.problem;
+    row.addEventListener("click", () => setProblemFilter(activeProb === item.problem ? "" : item.problem));
 
     for (const value of [
-      name,
-      numbers.format(count),
-      visible.length ? ((count / visible.length) * 100).toFixed(1) + "%" : "—",
+      item.problem,
+      numbers.format(item.count),
+      totalCount ? `${item.share.toFixed(1)}%` : "—",
     ]) {
       const cell = document.createElement("td");
       cell.textContent = value;
@@ -311,7 +364,8 @@ function renderProblems(target, visible) {
     }
     body.append(row);
   }
-  if (!entries.length) {
+
+  if (!topProblems.length) {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.colSpan = 3;
@@ -320,95 +374,42 @@ function renderProblems(target, visible) {
     row.append(cell);
     body.append(row);
   }
+
   table.append(body);
   target.replaceChildren(table);
 }
 
-function showTable(visible) {
-  const pages = Math.max(1, Math.ceil(visible.length / pageSize));
-  currentPage = Math.max(0, Math.min(currentPage, pages - 1));
-  const first = currentPage * pageSize;
-  const sorted = [...visible].sort(compareRows);
-  const slice = sorted.slice(first, first + pageSize);
+function updateFilterButtonsState() {
+  const hasShared = Boolean(getSelectedBorough() || getSelectedProblem());
+  byId("clear-shared-filters").hidden = !hasShared;
+  const parts = [];
+  if (getSelectedBorough()) parts.push(titleCase(getSelectedBorough()));
+  if (getSelectedProblem()) parts.push(getSelectedProblem());
+  byId("shared-status-note").textContent = parts.length ? `Filtered by: ${parts.join(" · ")}` : "";
 
-  const rows = slice.map((request, idx) => {
-    const row = document.createElement("tr");
-    row.className = "is-clickable" + (request.id === selectedLogId ? " selected-row" : "");
-    row.addEventListener("click", () => {
-      selectedLogId = request.id;
-      showTable(visible);
-      inspectSource(request);
-    });
+  const hasLogFilters = Boolean(
+    getSelectedBorough() || getSelectedProblem() || agencyFilter.value || statusFilter.value || searchFilter.value.trim()
+  );
+  byId("clear-log").hidden = !hasLogFilters;
+}
 
-    const rowNum = document.createElement("td");
-    rowNum.className = "num-cell";
-    rowNum.textContent = numbers.format(first + idx + 1);
-
-    const idCell = document.createElement("td");
-    idCell.className = "num-cell";
-    const idBtn = document.createElement("button");
-    idBtn.type = "button";
-    idBtn.className = "id-link";
-    idBtn.textContent = request.id;
-    idCell.append(idBtn);
-
-    const boroCell = document.createElement("td");
-    boroCell.textContent = titleCase(request.borough) || "—";
-
-    const agencyCell = document.createElement("td");
-    agencyCell.textContent = request.agency || "—";
-
-    const probCell = document.createElement("td");
-    probCell.textContent = request.problem || "—";
-
-    const createdCell = document.createElement("td");
-    createdCell.className = "num-cell";
-    createdCell.textContent = formatUtcTimestamp(request.createdStamp, request.created);
-    createdCell.title = request.created;
-
-    const closedCell = document.createElement("td");
-    closedCell.className = "num-cell";
-    closedCell.textContent = request.closed
-      ? formatUtcTimestamp(request.closedStamp, request.closed)
-      : "—";
-    if (request.closed) closedCell.title = request.closed;
-
-    const statusCell = document.createElement("td");
-    statusCell.append(statusPill(request.status));
-
-    const elapsedCell = document.createElement("td");
-    elapsedCell.className = "num-cell";
-    elapsedCell.textContent = hoursText(request.elapsed);
-
-    row.append(rowNum, idCell, boroCell, agencyCell, probCell, createdCell, closedCell, statusCell, elapsedCell);
-    return row;
-  });
-
-  if (!rows.length) {
-    const row = document.createElement("tr");
-    const cell = document.createElement("td");
-    cell.colSpan = 9;
-    cell.className = "no-data";
-    cell.textContent = "No requests match the current filters.";
-    row.append(cell);
-    rows.push(row);
-  }
-
-  byId("requests").replaceChildren(...rows);
-  byId("page-label").textContent = visible.length
-    ? `Showing ${numbers.format(first + 1)} – ${numbers.format(Math.min(visible.length, first + pageSize))} of ${numbers.format(visible.length)} records`
-    : "Showing 0 records";
-
-  renderPager(byId("log-pager"), pages, currentPage, nextPage => {
-    currentPage = nextPage;
-    showTable(visible);
-  });
+function renderMessageRow(tbody, colSpan, message) {
+  const row = document.createElement("tr");
+  const cell = document.createElement("td");
+  cell.colSpan = colSpan;
+  cell.className = "no-data";
+  cell.textContent = message;
+  row.append(cell);
+  tbody.replaceChildren(row);
 }
 
 function showSelectedRequest(request) {
   const content = byId("selected-request-content");
   if (!request) {
-    content.innerHTML = '<p class="muted">Select a request in the queue to inspect its details.</p>';
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "Select a request in the queue to inspect its details.";
+    content.replaceChildren(empty);
     return;
   }
 
@@ -442,7 +443,7 @@ function showSelectedRequest(request) {
     try {
       await navigator.clipboard.writeText(request.id);
     } catch {
-      // Fallback ignored if clipboard blocked
+      // Ignore clipboard permission denials
     }
     copyFeedback.hidden = false;
     setTimeout(() => { copyFeedback.hidden = true; }, 1400);
@@ -523,66 +524,86 @@ function syncDrawerVisibility(hasSelection) {
   toggleBtn.hidden = !drawerClosed;
 }
 
-function showUnresolved(visible) {
-  const {requests: baseUnresolved, ambiguous} = unresolvedReview(visible);
-  const agencyVal = reviewAgencyFilter.value;
-  const statusVal = reviewStatusFilter.value;
-  const searchVal = reviewSearchFilter.value.trim().toLowerCase();
+async function inspectSourceById(requestId) {
+  const dialog = byId("source-dialog");
+  const fields = byId("source-fields");
 
-  let unresolved = baseUnresolved.filter(row =>
-    (!agencyVal || row.agency === agencyVal) &&
-    (!statusVal || row.status.toLowerCase() === statusVal.toLowerCase()) &&
-    (!searchVal || [row.id, row.problem, row.agency, row.borough].some(v => v.toLowerCase().includes(searchVal)))
-  );
-
-  if (reviewSortSelect.value === "newest") {
-    unresolved.sort((left, right) => {
-      if (left.ageHours === null) return right.ageHours === null ? 0 : 1;
-      if (right.ageHours === null) return -1;
-      return left.ageHours - right.ageHours || left.id.localeCompare(right.id);
-    });
+  function setStatusRow(label, text) {
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const desc = document.createElement("dd");
+    desc.textContent = text;
+    fields.replaceChildren(term, desc);
   }
 
-  const calculable = unresolved.map(row => row.ageHours).filter(Number.isFinite);
-  byId("review-open-metric").textContent = numbers.format(unresolved.length);
-  byId("review-oldest-metric").textContent = calculable.length ? ageCompact(Math.max(...calculable)) : "—";
-  byId("review-average-metric").textContent = calculable.length
-    ? ageCompact(calculable.reduce((sum, age) => sum + age, 0) / calculable.length)
-    : "—";
-  byId("review-ambiguous-inline").textContent = `${numbers.format(ambiguous)} ambiguous excluded`;
-  byId("ambiguous-count").textContent =
-    `Showing Open, In Progress, Assigned, or Pending requests without a Closed Date (${numbers.format(ambiguous)} ambiguous records excluded).`;
+  setStatusRow("Status", "Loading record from database…");
+  if (typeof dialog.showModal === "function" && !dialog.open) dialog.showModal();
 
-  if (unresolved.length && (!selectedRequestId || !unresolved.some(r => r.id === selectedRequestId))) {
-    selectedRequestId = unresolved[0].id;
-  } else if (!unresolved.length) {
-    selectedRequestId = "";
+  try {
+    const data = await apiFetch(`/api/requests/${encodeURIComponent(requestId)}`);
+    const request = data.item;
+    const source = [
+      ["Unique Key", request.id],
+      ["Created Date", request.created],
+      ["Closed Date", request.closed],
+      ["Agency", request.agency],
+      ["Problem", request.problem],
+      ["Borough", request.borough],
+      ["Status", request.status],
+      ["Resolution Time", hoursText(request.elapsed)],
+    ];
+    fields.replaceChildren(...source.flatMap(([label, value]) => {
+      const term = document.createElement("dt");
+      term.textContent = label;
+      const description = document.createElement("dd");
+      description.textContent = value || "Blank in source record";
+      return [term, description];
+    }));
+  } catch (error) {
+    setStatusRow("Error", error.message);
+  }
+}
+
+function renderRequestLogTable(items, pagination) {
+  const tbody = byId("requests");
+  if (!items.length) {
+    const hasFilters = Boolean(
+      getSelectedBorough() || getSelectedProblem() || agencyFilter.value || statusFilter.value || searchFilter.value.trim()
+    );
+    renderMessageRow(
+      tbody,
+      9,
+      hasFilters
+        ? "No requests match the current filters."
+        : "No service requests in the database yet. Upload a CSV file on Data Upload to get started."
+    );
+    byId("page-label").textContent = "Showing 0 records";
+    renderPager(byId("log-pager"), 1, 0, () => {});
+    return;
   }
 
-  const pages = Math.max(1, Math.ceil(unresolved.length / reviewPageSize));
-  reviewPage = Math.max(0, Math.min(reviewPage, pages - 1));
-  const pageStart = reviewPage * reviewPageSize;
-  const slice = unresolved.slice(pageStart, pageStart + reviewPageSize);
-
-  const rows = slice.map((request, idx) => {
+  const first = (pagination.page - 1) * pagination.limit;
+  const rows = items.map((request, idx) => {
     const row = document.createElement("tr");
-    row.className = "is-clickable" + (request.id === selectedRequestId ? " selected-row" : "");
+    row.className = "is-clickable" + (request.id === selectedLogId ? " selected-row" : "");
     row.addEventListener("click", () => {
-      selectedRequestId = request.id;
-      drawerClosed = false;
-      showUnresolved(visible);
+      selectedLogId = request.id;
+      for (const r of tbody.querySelectorAll("tr")) r.classList.remove("selected-row");
+      row.classList.add("selected-row");
+      inspectSourceById(request.id);
     });
 
-    const numCell = document.createElement("td");
-    numCell.className = "num-cell";
-    numCell.textContent = numbers.format(pageStart + idx + 1);
+    const rowNum = document.createElement("td");
+    rowNum.className = "num-cell";
+    rowNum.textContent = numbers.format(first + idx + 1);
 
     const idCell = document.createElement("td");
     idCell.className = "num-cell";
-    const idStrong = document.createElement("span");
-    idStrong.style.fontWeight = "600";
-    idStrong.textContent = request.id;
-    idCell.append(idStrong);
+    const idBtn = document.createElement("button");
+    idBtn.type = "button";
+    idBtn.className = "id-link";
+    idBtn.textContent = request.id;
+    idCell.append(idBtn);
 
     const boroCell = document.createElement("td");
     boroCell.textContent = titleCase(request.borough) || "—";
@@ -596,182 +617,60 @@ function showUnresolved(visible) {
     const createdCell = document.createElement("td");
     createdCell.className = "num-cell";
     createdCell.textContent = formatUtcTimestamp(request.createdStamp, request.created);
-    createdCell.title = request.created;
+    createdCell.title = request.created || "";
+
+    const closedCell = document.createElement("td");
+    closedCell.className = "num-cell";
+    closedCell.textContent = request.closed
+      ? formatUtcTimestamp(request.closedStamp, request.closed)
+      : "—";
+    if (request.closed) closedCell.title = request.closed;
 
     const statusCell = document.createElement("td");
     statusCell.append(statusPill(request.status));
 
-    const ageCell = document.createElement("td");
-    ageCell.className = "num-cell";
-    ageCell.textContent = ageCompact(request.ageHours);
+    const elapsedCell = document.createElement("td");
+    elapsedCell.className = "num-cell";
+    elapsedCell.textContent = hoursText(request.elapsed);
 
-    row.append(numCell, idCell, boroCell, agencyCell, probCell, createdCell, statusCell, ageCell);
+    row.append(rowNum, idCell, boroCell, agencyCell, probCell, createdCell, closedCell, statusCell, elapsedCell);
     return row;
   });
 
-  if (!rows.length) {
-    const row = document.createElement("tr");
-    const cell = document.createElement("td");
-    cell.colSpan = 8;
-    cell.className = "no-data";
-    cell.textContent = "No requests meet the unresolved review criteria in this view.";
-    row.append(cell);
-    rows.push(row);
+  tbody.replaceChildren(...rows);
+  byId("page-label").textContent =
+    `Showing ${numbers.format(first + 1)} – ${numbers.format(first + items.length)} of ${numbers.format(pagination.total)} records`;
+
+  renderPager(byId("log-pager"), pagination.totalPages, pagination.page - 1, nextPage => {
+    currentPage = nextPage;
+    loadRequestLog();
+  });
+}
+
+function renderDashboardPreview(items, totalOpen, ambiguousCount) {
+  byId("dashboard-open-pill").textContent = `${numbers.format(totalOpen)} open requests`;
+  byId("dashboard-review-summary").textContent =
+    `${numbers.format(totalOpen)} eligible unresolved records (${numbers.format(ambiguousCount)} ambiguous status/closure combinations excluded). Click a row to inspect in Review Queue.`;
+
+  const tbody = byId("dashboard-unresolved");
+  if (!items.length) {
+    renderMessageRow(tbody, 8, "No unresolved requests meet the review criteria.");
+    return;
   }
 
-  byId("unresolved-requests").replaceChildren(...rows);
-  byId("review-page-label").textContent = unresolved.length
-    ? `Showing ${numbers.format(pageStart + 1)} – ${numbers.format(Math.min(unresolved.length, pageStart + reviewPageSize))} of ${numbers.format(unresolved.length)}`
-    : "Showing 0 records";
-
-  renderPager(byId("review-pager"), pages, reviewPage, nextPage => {
-    reviewPage = nextPage;
-    showUnresolved(visible);
-  });
-
-  const selected = unresolved.find(row => row.id === selectedRequestId) || null;
-  showSelectedRequest(selected);
-  syncDrawerVisibility(Boolean(selected));
-}
-
-function inspectSource(request) {
-  const dialog = byId("source-dialog");
-  const fields = byId("source-fields");
-  const source = [
-    ["Unique Key", request.id],
-    ["Created Date", request.created],
-    ["Closed Date", request.closed],
-    ["Agency", request.agency],
-    ["Problem", request.problem],
-    ["Borough", request.borough],
-    ["Status", request.status],
-    ["Resolution Time", hoursText(request.elapsed)],
-  ];
-  fields.replaceChildren(...source.flatMap(([label, value]) => {
-    const term = document.createElement("dt");
-    term.textContent = label;
-    const description = document.createElement("dd");
-    description.textContent = value || "Blank in source record";
-    return [term, description];
-  }));
-  if (typeof dialog.showModal === "function") dialog.showModal();
-}
-
-function filteredLog(visible) {
-  const query = searchFilter.value.trim().toLowerCase();
-  return visible.filter(row =>
-    (!agencyFilter.value || row.agency === agencyFilter.value) &&
-    (!statusFilter.value || row.status === statusFilter.value) &&
-    (!query || [row.id, row.problem, row.agency, row.borough].some(value => value.toLowerCase().includes(query)))
-  );
-}
-
-function updateFilterButtonsState() {
-  const hasShared = Boolean(getSelectedBorough() || getSelectedProblem());
-  byId("clear-shared-filters").hidden = !hasShared;
-  const parts = [];
-  if (getSelectedBorough()) parts.push(titleCase(getSelectedBorough()));
-  if (getSelectedProblem()) parts.push(getSelectedProblem());
-  byId("shared-status-note").textContent = parts.length
-    ? `Filtered by: ${parts.join(" · ")}`
-    : "";
-
-  const hasLogFilters = Boolean(
-    getSelectedBorough() || getSelectedProblem() || agencyFilter.value || statusFilter.value || searchFilter.value.trim()
-  );
-  byId("clear-log").hidden = !hasLogFilters;
-}
-
-function render() {
-  const activeBoro = getSelectedBorough();
-  const activeProb = getSelectedProblem();
-  const visible = requests.filter(row =>
-    (!activeBoro || row.borough === activeBoro) &&
-    (!activeProb || row.problem === activeProb)
-  );
-
-  updateFilterButtonsState();
-
-  const totalCount = visible.length;
-  const closedCount = visible.filter(row => row.status.toLowerCase() === "closed").length;
-  const {requests: unresolvedList, ambiguous} = unresolvedReview(visible);
-  const openCount = unresolvedList.length;
-  const resolution = meanElapsed(visible);
-
-  const closedShare = totalCount ? `${((closedCount / totalCount) * 100).toFixed(1)}% of matching` : "No records";
-  const openShare = totalCount ? `${((openCount / totalCount) * 100).toFixed(1)}% active, no close date` : "No records";
-  const elapsedSub = `${numbers.format(resolution.count)} closed records`;
-
-  // Dashboard metrics
-  byId("count").textContent = numbers.format(totalCount);
-  byId("closed-count").textContent = numbers.format(closedCount);
-  byId("closed-share").textContent = closedShare;
-  byId("open-count").textContent = numbers.format(openCount);
-  byId("open-share").textContent = openShare;
-  byId("elapsed").textContent = hoursText(resolution.mean);
-  byId("elapsed-count").textContent = elapsedSub;
-
-  // Request Log metrics
-  byId("log-count").textContent = numbers.format(totalCount);
-  byId("log-closed-count").textContent = numbers.format(closedCount);
-  byId("log-closed-share").textContent = closedShare;
-  byId("log-open-count").textContent = numbers.format(openCount);
-  byId("log-open-share").textContent = openShare;
-  byId("log-elapsed").textContent = hoursText(resolution.mean);
-  byId("log-elapsed-count").textContent = elapsedSub;
-
-  // Analytics metrics
-  byId("analytics-total").textContent = numbers.format(totalCount);
-  byId("analytics-scope").textContent = activeBoro || activeProb ? "Filtered view" : "Loaded dataset";
-  byId("analytics-closed").textContent = numbers.format(closedCount);
-  byId("analytics-closed-share").textContent = closedShare;
-  byId("analytics-open").textContent = numbers.format(openCount);
-  byId("analytics-open-share").textContent = openShare;
-  byId("analytics-elapsed").textContent = hoursText(resolution.mean);
-  byId("analytics-elapsed-count").textContent = elapsedSub;
-
-  // Charts
-  const boroughEntries = byBorough(visible);
-  const onBoroughBarClick = name => setBoroughFilter(activeBoro === name ? "" : name);
-  boroughChart(byId("borough-chart"), boroughEntries, {activeBorough: activeBoro, onSelect: onBoroughBarClick});
-  boroughChart(byId("analytics-borough-chart"), boroughEntries, {activeBorough: activeBoro, onSelect: onBoroughBarClick});
-
-  const dayEntries = daily(visible);
-  dayChart(byId("day-chart"), dayEntries);
-  dayChart(byId("analytics-day-chart"), dayEntries);
-
-  const statuses = [...new Set(visible.map(row => row.status))]
-    .map(status => [status, visible.filter(row => row.status === status).length])
-    .sort((a, b) => b[1] - a[1]);
-  donutChart(byId("status-chart"), statuses, totalCount, "Requests", STATUS_COLORS);
-  buildLegend(byId("status-legend"), statuses, totalCount, STATUS_COLORS);
-
-  renderProblems(byId("problem-summary"), visible);
-
-  const topProblems = byProblem(visible).slice(0, 5);
-  const otherCount = totalCount - topProblems.reduce((sum, [, count]) => sum + count, 0);
-  const problemSlices = [...topProblems, ...(otherCount > 0 ? [["Other", otherCount]] : [])];
-  donutChart(byId("analytics-problem-chart"), problemSlices, totalCount, "Requests", DONUT_COLORS);
-  buildLegend(byId("analytics-problem-legend"), problemSlices, totalCount, DONUT_COLORS, name => {
-    setProblemFilter(activeProb === name ? "" : name);
-  });
-
-  resolutionChart(byId("resolution-borough-chart"), resolutionByBorough(visible));
-
-  // Dashboard Oldest Unresolved Preview
-  byId("dashboard-open-pill").textContent = `${numbers.format(openCount)} open requests`;
-  byId("dashboard-review-summary").textContent =
-    `${numbers.format(openCount)} eligible unresolved records (${numbers.format(ambiguous)} ambiguous status/closure combinations excluded). Click a row to inspect in Review Queue.`;
-
-  const oldestPreview = unresolvedList.slice(0, 5);
-  const previewRows = oldestPreview.map((request, idx) => {
+  const rows = items.slice(0, 5).map((request, idx) => {
     const row = document.createElement("tr");
     row.className = "is-clickable";
     row.addEventListener("click", () => {
       selectedRequestId = request.id;
       drawerClosed = false;
+      reviewPage = 0;
+      reviewAgencyFilter.value = "";
+      reviewStatusFilter.value = "";
+      reviewSearchFilter.value = "";
+      reviewSortSelect.value = "oldest";
       openView("review");
-      render();
+      loadReviewQueue();
     });
 
     const numCell = document.createElement("td");
@@ -813,20 +712,298 @@ function render() {
     return row;
   });
 
-  if (!previewRows.length) {
-    const row = document.createElement("tr");
-    const cell = document.createElement("td");
-    cell.colSpan = 8;
-    cell.className = "no-data";
-    cell.textContent = "No unresolved requests meet the review criteria.";
-    row.append(cell);
-    previewRows.push(row);
-  }
-  byId("dashboard-unresolved").replaceChildren(...previewRows);
+  tbody.replaceChildren(...rows);
+}
 
-  // Review Queue & Request Log
-  showUnresolved(visible);
-  showTable(filteredLog(visible));
+function renderReviewQueueTable(data) {
+  const {totalOpen, ambiguousCount, oldestAgeHours, avgAgeHours, pagination, items} = data;
+
+  byId("review-open-metric").textContent = numbers.format(totalOpen);
+  byId("review-oldest-metric").textContent = Number.isFinite(oldestAgeHours) ? ageCompact(oldestAgeHours) : "—";
+  byId("review-average-metric").textContent = Number.isFinite(avgAgeHours) ? ageCompact(avgAgeHours) : "—";
+  byId("review-ambiguous-inline").textContent = `${numbers.format(ambiguousCount)} ambiguous excluded`;
+  byId("ambiguous-count").textContent =
+    `Showing Open, In Progress, Assigned, or Pending requests without a Closed Date (${numbers.format(ambiguousCount)} ambiguous records excluded).`;
+
+  if (items.length && (!selectedRequestId || !items.some(r => r.id === selectedRequestId))) {
+    selectedRequestId = items[0].id;
+  } else if (!items.length) {
+    selectedRequestId = "";
+  }
+
+  const tbody = byId("unresolved-requests");
+  if (!items.length) {
+    renderMessageRow(tbody, 8, "No requests meet the unresolved review criteria in this view.");
+    byId("review-page-label").textContent = "Showing 0 records";
+    renderPager(byId("review-pager"), 1, 0, () => {});
+    showSelectedRequest(null);
+    syncDrawerVisibility(false);
+    return;
+  }
+
+  const pageStart = (pagination.page - 1) * pagination.limit;
+  const rows = items.map((request, idx) => {
+    const row = document.createElement("tr");
+    row.className = "is-clickable" + (request.id === selectedRequestId ? " selected-row" : "");
+    row.addEventListener("click", () => {
+      selectedRequestId = request.id;
+      drawerClosed = false;
+      for (const r of tbody.querySelectorAll("tr")) r.classList.remove("selected-row");
+      row.classList.add("selected-row");
+      showSelectedRequest(request);
+      syncDrawerVisibility(true);
+    });
+
+    const numCell = document.createElement("td");
+    numCell.className = "num-cell";
+    numCell.textContent = numbers.format(pageStart + idx + 1);
+
+    const idCell = document.createElement("td");
+    idCell.className = "num-cell";
+    const idStrong = document.createElement("span");
+    idStrong.style.fontWeight = "600";
+    idStrong.textContent = request.id;
+    idCell.append(idStrong);
+
+    const boroCell = document.createElement("td");
+    boroCell.textContent = titleCase(request.borough) || "—";
+
+    const agencyCell = document.createElement("td");
+    agencyCell.textContent = request.agency || "—";
+
+    const probCell = document.createElement("td");
+    probCell.textContent = request.problem || "—";
+
+    const createdCell = document.createElement("td");
+    createdCell.className = "num-cell";
+    createdCell.textContent = formatUtcTimestamp(request.createdStamp, request.created);
+    createdCell.title = request.created || "";
+
+    const statusCell = document.createElement("td");
+    statusCell.append(statusPill(request.status));
+
+    const ageCell = document.createElement("td");
+    ageCell.className = "num-cell";
+    ageCell.textContent = ageCompact(request.ageHours);
+
+    row.append(numCell, idCell, boroCell, agencyCell, probCell, createdCell, statusCell, ageCell);
+    return row;
+  });
+
+  tbody.replaceChildren(...rows);
+  byId("review-page-label").textContent =
+    `Showing ${numbers.format(pageStart + 1)} – ${numbers.format(pageStart + items.length)} of ${numbers.format(pagination.total)}`;
+
+  renderPager(byId("review-pager"), pagination.totalPages, pagination.page - 1, nextPage => {
+    reviewPage = nextPage;
+    loadReviewQueue();
+  });
+
+  const selected = items.find(row => row.id === selectedRequestId) || null;
+  showSelectedRequest(selected);
+  syncDrawerVisibility(Boolean(selected));
+}
+
+async function loadSharedAnalytics() {
+  const seq = ++overviewSeq;
+  const activeBoro = getSelectedBorough();
+  const activeProb = getSelectedProblem();
+  const qs = buildQuery({borough: activeBoro, problem: activeProb});
+
+  updateFilterButtonsState();
+
+  try {
+    const [overview, boroughsData, trendsData] = await Promise.all([
+      apiFetch(`/api/analytics/overview${qs}`),
+      apiFetch(`/api/analytics/boroughs${qs}`),
+      apiFetch(`/api/analytics/trends${qs}`),
+    ]);
+
+    if (seq !== overviewSeq) return;
+
+    syncFacetDropdowns(overview.facets);
+    for (const select of boroughSelects) select.value = activeBoro;
+    for (const select of problemSelects) select.value = activeProb;
+
+    const totalCount = overview.totalRequests;
+    const closedCount = overview.closedRequests;
+    const openCount = overview.openRequests;
+    const closedShare = totalCount ? `${overview.closedShare.toFixed(1)}% of matching` : "No records";
+    const openShare = totalCount ? `${overview.openShare.toFixed(1)}% active, no close date` : "No records";
+    const elapsedSub = `${numbers.format(overview.validClosedCount)} closed records`;
+
+    // Dashboard metrics
+    byId("count").textContent = numbers.format(totalCount);
+    byId("closed-count").textContent = numbers.format(closedCount);
+    byId("closed-share").textContent = closedShare;
+    byId("open-count").textContent = numbers.format(openCount);
+    byId("open-share").textContent = openShare;
+    byId("elapsed").textContent = hoursText(overview.avgResolutionHours);
+    byId("elapsed-count").textContent = elapsedSub;
+
+    // Request Log metrics
+    byId("log-count").textContent = numbers.format(totalCount);
+    byId("log-closed-count").textContent = numbers.format(closedCount);
+    byId("log-closed-share").textContent = closedShare;
+    byId("log-open-count").textContent = numbers.format(openCount);
+    byId("log-open-share").textContent = openShare;
+    byId("log-elapsed").textContent = hoursText(overview.avgResolutionHours);
+    byId("log-elapsed-count").textContent = elapsedSub;
+
+    // Analytics metrics
+    byId("analytics-total").textContent = numbers.format(totalCount);
+    byId("analytics-scope").textContent = activeBoro || activeProb ? "Filtered view" : "Supabase database";
+    byId("analytics-closed").textContent = numbers.format(closedCount);
+    byId("analytics-closed-share").textContent = closedShare;
+    byId("analytics-open").textContent = numbers.format(openCount);
+    byId("analytics-open-share").textContent = openShare;
+    byId("analytics-elapsed").textContent = hoursText(overview.avgResolutionHours);
+    byId("analytics-elapsed-count").textContent = elapsedSub;
+
+    // Header pill & sidebar note
+    const dayCount = overview.dayCount;
+    byId("dataset-label").textContent =
+      `Dataset: ${numbers.format(dayCount)} ${dayCount === 1 ? "day" : "days"} (${numbers.format(totalCount)} records)`;
+    byId("source-name").textContent = "Supabase · public.service_requests";
+    byId("sidebar-disclaimer").textContent = totalCount
+      ? `Connected to Supabase (${numbers.format(totalCount)} matching records across ${dayCount} ${dayCount === 1 ? "date" : "dates"}). Figures reflect stored records only.`
+      : "Connected to Supabase (public.service_requests is currently empty). Upload a CSV file on Data Upload to populate records.";
+
+    const issues = overview.dateIssues || {};
+    const warnings = [];
+    if (issues.invalidCreated) warnings.push(`${numbers.format(issues.invalidCreated)} invalid creation dates`);
+    if (issues.invalidClosed) warnings.push(`${numbers.format(issues.invalidClosed)} invalid closure dates`);
+    if (issues.negativeDuration) warnings.push(`${numbers.format(issues.negativeDuration)} negative close durations`);
+    if (issues.closedWithoutDate) warnings.push(`${numbers.format(issues.closedWithoutDate)} Closed records without closure dates`);
+
+    byId("status").textContent = `${numbers.format(totalCount)} requests loaded from Supabase` +
+      (warnings.length ? `. Data quality notes: ${warnings.join(", ")}; excluded from affected calculations.` : ". No date parsing issues detected.");
+    byId("alert-dot").hidden = warnings.length === 0;
+
+    // Charts
+    const boroughEntries = boroughsData.counts.map(item => [item.borough, item.count]);
+    const onBoroughBarClick = name => setBoroughFilter(activeBoro === name ? "" : name);
+    boroughChart(byId("borough-chart"), boroughEntries, {activeBorough: activeBoro, onSelect: onBoroughBarClick});
+    boroughChart(byId("analytics-borough-chart"), boroughEntries, {activeBorough: activeBoro, onSelect: onBoroughBarClick});
+
+    const dayEntries = trendsData.daily.map(item => [item.day, item.count]);
+    dayChart(byId("day-chart"), dayEntries);
+    dayChart(byId("analytics-day-chart"), dayEntries);
+
+    const statuses = overview.statusBreakdown.map(item => [item.status, item.count]);
+    donutChart(byId("status-chart"), statuses, totalCount, "Requests", STATUS_COLORS);
+    buildLegend(byId("status-legend"), statuses, totalCount, STATUS_COLORS);
+
+    renderProblemsTable(byId("problem-summary"), overview.topProblems, totalCount);
+
+    const problemSlices = [
+      ...trendsData.topProblems.map(item => [item.problem, item.count]),
+      ...(trendsData.otherCount > 0 ? [["Other", trendsData.otherCount]] : []),
+    ];
+    donutChart(byId("analytics-problem-chart"), problemSlices, totalCount, "Requests", DONUT_COLORS);
+    buildLegend(byId("analytics-problem-legend"), problemSlices, totalCount, DONUT_COLORS, name => {
+      setProblemFilter(activeProb === name ? "" : name);
+    });
+
+    const resolutionEntries = boroughsData.resolutionByBorough.map(item => [
+      item.borough,
+      {mean: item.meanHours, count: item.closedCount},
+    ]);
+    resolutionChart(byId("resolution-borough-chart"), resolutionEntries);
+    byId("api-error-banner").hidden = true;
+  } catch (error) {
+    if (seq !== overviewSeq) return;
+    byId("dataset-label").textContent = "Database unavailable";
+    byId("status").textContent = `Backend error: ${error.message}`;
+    byId("alert-dot").hidden = false;
+    byId("api-error-text").textContent = `Unable to load service request metrics from backend: ${error.message}`;
+    byId("api-error-banner").hidden = false;
+  }
+}
+
+async function loadRequestLog() {
+  const seq = ++logSeq;
+  updateFilterButtonsState();
+
+  const tbody = byId("requests");
+  renderMessageRow(tbody, 9, "Loading service requests…");
+
+  const qs = buildQuery({
+    borough: getSelectedBorough(),
+    problem: getSelectedProblem(),
+    agency: agencyFilter.value,
+    status: statusFilter.value,
+    search: searchFilter.value.trim(),
+    sort: sortField,
+    order: sortDirection === 1 ? "asc" : "desc",
+    page: currentPage + 1,
+    limit: pageSize,
+  });
+
+  try {
+    const data = await apiFetch(`/api/requests${qs}`);
+    if (seq !== logSeq) return;
+    currentPage = Math.max(0, data.pagination.page - 1);
+    renderRequestLogTable(data.items, data.pagination);
+  } catch (error) {
+    if (seq !== logSeq) return;
+    renderMessageRow(tbody, 9, `Failed to load requests: ${error.message}`);
+    byId("page-label").textContent = "Error loading records";
+  }
+}
+
+async function loadReviewQueue() {
+  const seq = ++reviewSeq;
+  const tbody = byId("unresolved-requests");
+  renderMessageRow(tbody, 8, "Loading unresolved queue…");
+
+  const activeBoro = getSelectedBorough();
+  const activeProb = getSelectedProblem();
+
+  const queueQs = buildQuery({
+    borough: activeBoro,
+    problem: activeProb,
+    agency: reviewAgencyFilter.value,
+    status: reviewStatusFilter.value,
+    search: reviewSearchFilter.value.trim(),
+    sort: reviewSortSelect.value,
+    page: reviewPage + 1,
+    limit: reviewPageSize,
+  });
+
+  const hasSubFilters = Boolean(
+    reviewAgencyFilter.value || reviewStatusFilter.value || reviewSearchFilter.value.trim() || reviewSortSelect.value !== "oldest" || reviewPage > 0
+  );
+
+  try {
+    const queueData = await apiFetch(`/api/analytics/unresolved${queueQs}`);
+    if (seq !== reviewSeq) return;
+
+    reviewPage = Math.max(0, queueData.pagination.page - 1);
+    renderReviewQueueTable(queueData);
+
+    if (!hasSubFilters) {
+      renderDashboardPreview(queueData.items, queueData.totalOpen, queueData.ambiguousCount);
+    } else {
+      const previewQs = buildQuery({borough: activeBoro, problem: activeProb, sort: "oldest", page: 1, limit: 5});
+      const previewData = await apiFetch(`/api/analytics/unresolved${previewQs}`);
+      if (seq === reviewSeq) {
+        renderDashboardPreview(previewData.items, previewData.totalOpen, previewData.ambiguousCount);
+      }
+    }
+  } catch (error) {
+    if (seq !== reviewSeq) return;
+    renderMessageRow(tbody, 8, `Failed to load review queue: ${error.message}`);
+    renderMessageRow(byId("dashboard-unresolved"), 8, `Failed to load unresolved requests: ${error.message}`);
+  }
+}
+
+function refreshAllViews() {
+  return Promise.all([
+    loadSharedAnalytics(),
+    loadReviewQueue(),
+    loadRequestLog(),
+  ]);
 }
 
 function renderUploadHistory() {
@@ -836,7 +1013,7 @@ function renderUploadHistory() {
     const cell = document.createElement("td");
     cell.colSpan = 5;
     cell.className = "no-data";
-    cell.textContent = "No files loaded yet.";
+    cell.textContent = "No CSV uploads in this browser session yet.";
     row.append(cell);
     tbody.replaceChildren(row);
     return;
@@ -878,68 +1055,6 @@ function showUploadFeedback(message, isSuccess) {
   box.textContent = message;
 }
 
-function showFile(text, title, fileNameForHistory) {
-  const loaded = prepare(readRequests(text));
-  requests = loaded;
-
-  currentPage = 0;
-  reviewPage = 0;
-  selectedRequestId = "";
-  selectedLogId = "";
-
-  const boroughs = distinct(requests, "borough");
-  const problems = distinct(requests, "problem");
-  const agencies = distinct(requests, "agency");
-  const statuses = distinct(requests, "status");
-
-  for (const select of boroughSelects) {
-    select.value = "";
-    populateSelect(select, boroughs, "All Boroughs", titleCase);
-  }
-  for (const select of problemSelects) {
-    select.value = "";
-    populateSelect(select, problems, "All Problems");
-  }
-  agencyFilter.value = "";
-  populateSelect(agencyFilter, agencies, "All Agencies");
-  reviewAgencyFilter.value = "";
-  populateSelect(reviewAgencyFilter, agencies, "All Agencies");
-  statusFilter.value = "";
-  populateSelect(statusFilter, statuses, "All Status");
-  reviewStatusFilter.value = "";
-  searchFilter.value = "";
-  reviewSearchFilter.value = "";
-
-  const dayCount = distinct(requests, "day").length;
-  byId("source-name").textContent = title;
-  byId("dataset-label").textContent = `Dataset: ${numbers.format(dayCount)} ${dayCount === 1 ? "day" : "days"} (${numbers.format(requests.length)} records)`;
-
-  const isSample = title.includes("August request sample");
-  byId("sidebar-disclaimer").textContent = isSample
-    ? `Limited sample (${numbers.format(requests.length)} records) from ${dayCount} selected dates. Not representative of total city activity.`
-    : `Loaded file: ${title} (${numbers.format(requests.length)} records). Figures describe this file only and are not citywide totals.`;
-
-  const issues = dateIssues(requests);
-  const warnings = [];
-  if (issues.invalidCreated) warnings.push(`${numbers.format(issues.invalidCreated)} invalid creation dates`);
-  if (issues.invalidClosed) warnings.push(`${numbers.format(issues.invalidClosed)} invalid closure dates`);
-  if (issues.negativeDuration) warnings.push(`${numbers.format(issues.negativeDuration)} negative close durations`);
-  if (issues.closedWithoutDate) warnings.push(`${numbers.format(issues.closedWithoutDate)} Closed records without closure dates`);
-
-  byId("status").textContent = `${numbers.format(requests.length)} requests loaded` +
-    (warnings.length ? `. Data quality notes: ${warnings.join(", ")}; excluded from affected calculations.` : ". No date parsing issues detected.");
-  byId("alert-dot").hidden = warnings.length === 0;
-
-  uploadHistory.unshift({
-    fileName: fileNameForHistory || title,
-    records: requests.length,
-    time: formatLocalNow(),
-    ok: true,
-  });
-  renderUploadHistory();
-  render();
-}
-
 function openView(name) {
   if (!pageInfo[name]) return;
   activeView = name;
@@ -956,8 +1071,6 @@ function openView(name) {
   byId("page-title").textContent = pageInfo[name][0];
   byId("page-description").textContent = pageInfo[name][1];
 
-  // Shared Borough/Problem strip is shown on Dashboard & Analytics;
-  // Review Queue & Request Log have their own inline filter strips, and Data Upload needs none.
   byId("filters").hidden = name !== "dashboard" && name !== "analytics";
   byId("header-actions").hidden = name === "upload";
 }
@@ -979,15 +1092,18 @@ function resetAllFilters() {
   reviewSearchFilter.value = "";
   currentPage = 0;
   reviewPage = 0;
-  render();
+  refreshAllViews();
 }
 
 // Event Wiring
 byId("filters").addEventListener("submit", event => event.preventDefault());
 byId("filters").addEventListener("reset", event => {
   event.preventDefault();
-  setBoroughFilter("");
-  setProblemFilter("");
+  for (const select of boroughSelects) select.value = "";
+  for (const select of problemSelects) select.value = "";
+  currentPage = 0;
+  reviewPage = 0;
+  refreshAllViews();
 });
 
 for (const select of boroughSelects) {
@@ -997,9 +1113,15 @@ for (const select of problemSelects) {
   select.addEventListener("change", () => setProblemFilter(select.value));
 }
 
-agencyFilter.addEventListener("change", () => { currentPage = 0; render(); });
-statusFilter.addEventListener("change", () => { currentPage = 0; render(); });
-searchFilter.addEventListener("input", () => { currentPage = 0; render(); });
+agencyFilter.addEventListener("change", () => { currentPage = 0; loadRequestLog(); });
+statusFilter.addEventListener("change", () => { currentPage = 0; loadRequestLog(); });
+searchFilter.addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    currentPage = 0;
+    loadRequestLog();
+  }, 220);
+});
 
 byId("clear-log").addEventListener("click", () => {
   for (const select of boroughSelects) select.value = "";
@@ -1008,13 +1130,20 @@ byId("clear-log").addEventListener("click", () => {
   statusFilter.value = "";
   searchFilter.value = "";
   currentPage = 0;
-  render();
+  reviewPage = 0;
+  refreshAllViews();
 });
 
-reviewAgencyFilter.addEventListener("change", () => { reviewPage = 0; render(); });
-reviewStatusFilter.addEventListener("change", () => { reviewPage = 0; render(); });
-reviewSortSelect.addEventListener("change", () => { reviewPage = 0; render(); });
-reviewSearchFilter.addEventListener("input", () => { reviewPage = 0; render(); });
+reviewAgencyFilter.addEventListener("change", () => { reviewPage = 0; loadReviewQueue(); });
+reviewStatusFilter.addEventListener("change", () => { reviewPage = 0; loadReviewQueue(); });
+reviewSortSelect.addEventListener("change", () => { reviewPage = 0; loadReviewQueue(); });
+reviewSearchFilter.addEventListener("input", () => {
+  clearTimeout(reviewSearchTimer);
+  reviewSearchTimer = setTimeout(() => {
+    reviewPage = 0;
+    loadReviewQueue();
+  }, 220);
+});
 
 byId("close-details-btn").addEventListener("click", () => {
   drawerClosed = true;
@@ -1124,17 +1253,40 @@ for (const button of document.querySelectorAll("[data-go-upload]")) {
   });
 }
 
-// File upload & Drag-and-drop
+byId("api-retry-btn").addEventListener("click", () => {
+  byId("api-error-banner").hidden = true;
+  refreshAllViews();
+});
+
+// File upload & Drag-and-drop -> POST /api/uploads/csv
 async function handleUploadedFile(file) {
   if (!file) return;
-  const version = ++loadVersion;
+  showUploadFeedback(`Uploading "${file.name}" to Supabase…`, true);
   try {
-    const text = await file.text();
-    if (version !== loadVersion) return;
-    showFile(text, file.name, file.name);
-    showUploadFeedback(`Loaded ${numbers.format(requests.length)} records from "${file.name}". All views have been refreshed.`, true);
+    const csvText = await file.text();
+    const res = await apiFetch(`/api/uploads/csv${buildQuery({fileName: file.name})}`, {
+      method: "POST",
+      headers: {"Content-Type": "text/csv"},
+      body: csvText,
+    });
+
+    const s = res.summary;
+    const parts = [
+      `${numbers.format(s.insertedCount)} new ${s.insertedCount === 1 ? "record" : "records"} inserted`,
+    ];
+    if (s.skippedDuplicates) parts.push(`${numbers.format(s.skippedDuplicates)} existing duplicates skipped`);
+    if (s.inFileDuplicates) parts.push(`${numbers.format(s.inFileDuplicates)} in-file duplicates deduplicated`);
+
+    uploadHistory.unshift({
+      fileName: file.name,
+      records: s.insertedCount,
+      time: formatLocalNow(),
+      ok: true,
+    });
+    renderUploadHistory();
+    showUploadFeedback(`Uploaded "${file.name}" (${parts.join(", ")}). Refreshing views…`, true);
+    await refreshAllViews();
   } catch (error) {
-    if (version !== loadVersion) return;
     uploadHistory.unshift({
       fileName: file.name,
       records: null,
@@ -1142,8 +1294,7 @@ async function handleUploadedFile(file) {
       ok: false,
     });
     renderUploadHistory();
-    showUploadFeedback(`${error.message} The previously loaded dataset remains displayed.`, false);
-    byId("status").textContent = error.message + " The previously loaded data remains displayed.";
+    showUploadFeedback(`${error.message} Existing database records remain unchanged.`, false);
   }
 }
 
@@ -1169,22 +1320,8 @@ dropZone.addEventListener("drop", event => {
   if (file) handleUploadedFile(file);
 });
 
-async function openSample() {
-  try {
-    const response = await fetch("data/requests.csv");
-    if (!response.ok) throw new Error("Could not open the sample CSV.");
-    const text = await response.text();
-    if (!loadVersion) showFile(text, "NYC Open Data · August request sample", "requests.csv (sample)");
-  } catch (error) {
-    if (!loadVersion) {
-      byId("dataset-label").textContent = "Dataset unavailable";
-      byId("status").textContent = error.message + " Use Upload CSV to choose a local file.";
-    }
-  }
-}
-
 const initialHash = location.hash.replace(/^#/, "");
 openView(pageInfo[initialHash] ? initialHash : activeView);
 renderUploadHistory();
-render();
-openSample();
+updateSortLabels();
+refreshAllViews();

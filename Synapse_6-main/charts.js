@@ -1,15 +1,20 @@
 const NS = "http://www.w3.org/2000/svg";
 
 export const DONUT_COLORS = [
-  "#0DB9A5", "#0DB9A5", "#0DB9A5", "#0DB9A5", "#0DB9A5", "#0DB9A5",
+  "#0F2236",
+  "#0DB9A5",
+  "#2B8A9E",
+  "#62CFC1",
+  "#F0784B",
+  "#94a3b8",
 ];
 
 export const STATUS_COLORS = {
   Closed: "#0DB9A5",
-  "In Progress": "#0DB9A5",
+  "In Progress": "#F59E0B",
   Open: "#F0784B",
-  Assigned: "#0DB9A5",
-  Pending: "#0DB9A5",
+  Assigned: "#0284C7",
+  Pending: "#7C3AED",
   Unspecified: "#94a3b8",
 };
 
@@ -178,7 +183,7 @@ export function dayChart(target, entries) {
   const top = 22;
   const floor = 190;
   const width = right - left;
-  const gradientId = "trend-grad-" + Math.random().toString(36).slice(2, 8);
+  const gradientId = `trend-grad-${target.id || "chart"}`;
 
   const chart = svgNode("svg", {
     viewBox: "0 0 460 226",
@@ -270,7 +275,6 @@ export function donutChart(target, entries, total, label, palette = DONUT_COLORS
       r: radius,
       fill: "none",
       stroke: color,
-      "stroke-opacity": Array.isArray(palette) ? Math.max(0.42, 1 - index * 0.11) : (name === "Open" ? 1 : name === "Unspecified" ? 0.55 : 0.82),
       "stroke-width": 24,
       "stroke-dasharray": `${length} ${Math.max(0, circumference - length)}`,
       "stroke-dashoffset": -offset,

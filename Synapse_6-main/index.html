@@ -77,7 +77,7 @@
         </svg>
         <h2>About the Data</h2>
       </div>
-      <p id="sidebar-disclaimer">Limited sample (8,000 records) from 4 selected dates. Not representative of total city activity.</p>
+      <p id="sidebar-disclaimer">Connecting to Supabase service request database…</p>
     </section>
   </aside>
 
@@ -115,8 +115,8 @@
             </button>
             <div class="header-popover" id="alerts-popover" hidden>
               <div class="popover-title">Dataset &amp; Quality Notes</div>
-              <p id="status" role="status" class="popover-status">Loading the request sample…</p>
-              <p class="popover-meta" id="source-name">NYC Open Data · August request sample</p>
+              <p id="status" role="status" class="popover-status">Connecting to Supabase…</p>
+              <p class="popover-meta" id="source-name">Supabase · public.service_requests</p>
             </div>
           </div>
 
@@ -163,6 +163,11 @@
           </details>
         </div>
       </header>
+
+      <div id="api-error-banner" class="api-error-banner" role="alert" hidden>
+        <span id="api-error-text"></span>
+        <button type="button" id="api-retry-btn" class="quiet-button">Retry</button>
+      </div>
 
       <!-- Shared context filter bar (shown on Dashboard & Analytics; Review & Log integrate full inline filters) -->
       <form id="filters" class="filter-strip" aria-label="Shared request filters">
@@ -743,7 +748,7 @@
                 </svg>
                 <h3>Note</h3>
               </div>
-              <p>After upload, the dashboard, review queue, request log, and analytics will be refreshed using the new data. Uploaded CSV files stay local inside your browser session.</p>
+              <p>After upload, the dashboard, review queue, request log, and analytics refresh from Supabase PostgreSQL (<code>public.service_requests</code>). Uploaded records persist across sessions and duplicate Unique Keys are skipped.</p>
               <p class="note-sub">Street addresses and coordinates are omitted from the bundled extract, so geographic maps are not displayed.</p>
             </section>
           </aside>
@@ -773,8 +778,8 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     </div>
-    <p>This local service-review tool summarizes the loaded City 311 request CSV inside your browser. It helps operations analysts surface aging unresolved cases, inspect individual source records, and compare volume and closure times across boroughs.</p>
-    <p>It does not require accounts or authentication, and figures reflect only the loaded extract rather than citywide totals.</p>
+    <p>This service-review tool summarizes City 311 records stored in Supabase PostgreSQL (<code>public.service_requests</code>). It helps operations analysts surface aging unresolved cases, inspect source records, and compare volume and closure times across boroughs.</p>
+    <p>The Sign-In view provides a local demo session while dataset records persist in Supabase rather than representing citywide totals.</p>
     <p><a href="DATA_SOURCE.md" target="_blank" rel="noopener">Read the source documentation and data limitations →</a></p>
   </dialog>
 </body>
